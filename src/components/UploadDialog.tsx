@@ -87,20 +87,35 @@ export const UploadDialog = ({
       return;
     }
 
-    const { error: dbError } = await supabase.from('knowledge_bases').insert({
-      user_id: user.id,
-      name: data.name,
-      description: data.description,
-      file_name: file.name,
-      storage_object_path: filePath,
-    });
+    const { data: insertedData, error: dbError } = await supabase
+      .from('knowledge_bases')
+      .insert({
+        user_id: user.id,
+        name: data.name,
+        description: data.description,
+        file_name: file.name,
+        storage_object_path: filePath,
+      })
+      .select()
+      .single();
 
     if (dbError) {
       showError(`Falha ao salvar registro: ${dbError.message}`);
-      // Clean up uploaded file if db insert fails
       await supabase.storage.from('knowledge_files').remove([filePath]);
     } else {
-      showSuccess('Arquivo enviado com sucesso!');
+      showSuccess('Arquivo enviado! Iniciando processamento...');
+      
+      // Trigger the processing function
+      const { error: functionError } = await supabase.functions.invoke('process-document', {
+        body: { knowledgeBaseId: insertedData.id },
+      });
+
+      if (functionError) {
+        showError(`Falha ao iniciar o processamento: ${functionError.message}`);
+      } else {
+        showSuccess('Processamento iniciado em segundo plano.');
+      }
+
       onUploadSuccess();
       reset();
       onOpenChange(false);

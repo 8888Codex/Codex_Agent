@@ -57,30 +57,33 @@ export const AddYoutubeDialog = ({
 
     setProcessing(true);
 
-    // NOTE: We are not using the transcript yet, but this sets up the flow.
-    // The next step would be to send this transcript to another function
-    // to generate embeddings. For now, we just save the metadata.
-    const { error: functionError } = await supabase.functions.invoke('get-youtube-transcript', {
-      body: { videoUrl: data.url },
-    });
-
-    if (functionError) {
-        showError(`Falha ao processar o vídeo: ${functionError.message}`);
-        setProcessing(false);
-        return;
-    }
-
-    const { error: dbError } = await supabase.from('knowledge_bases').insert({
-      user_id: user.id,
-      name: data.name,
-      source_type: 'youtube',
-      source_metadata: { url: data.url, title: data.name },
-    });
+    const { data: insertedData, error: dbError } = await supabase
+      .from('knowledge_bases')
+      .insert({
+        user_id: user.id,
+        name: data.name,
+        source_type: 'youtube',
+        source_metadata: { url: data.url, title: data.name },
+      })
+      .select()
+      .single();
 
     if (dbError) {
       showError(`Falha ao salvar registro: ${dbError.message}`);
     } else {
-      showSuccess('Vídeo do YouTube adicionado com sucesso!');
+      showSuccess('Vídeo adicionado! Iniciando processamento...');
+      
+      // Trigger the processing function
+      const { error: functionError } = await supabase.functions.invoke('process-document', {
+        body: { knowledgeBaseId: insertedData.id },
+      });
+
+      if (functionError) {
+        showError(`Falha ao iniciar o processamento: ${functionError.message}`);
+      } else {
+        showSuccess('Processamento da transcrição iniciado em segundo plano.');
+      }
+
       onSuccess();
       reset();
       onOpenChange(false);
