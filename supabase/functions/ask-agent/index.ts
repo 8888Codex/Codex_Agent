@@ -1,0 +1,86 @@
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { OpenAI } from "https://esm.sh/openai@4.52.7"
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+const openai = new OpenAI({
+  apiKey: Deno.env.get("OPENAI_API_KEY"),
+});
+
+const supabaseAdmin = createClient(
+  Deno.env.get('SUPABASE_URL') ?? '',
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+);
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const { query } = await req.json();
+    if (!query) {
+      throw new Error("A consulta é obrigatória");
+    }
+
+    // 1. Gera um embedding para a pergunta do usuário
+    const embeddingResponse = await openai.embeddings.create({
+      model: "text-embedding-3-small",
+      input: query,
+    });
+    const queryEmbedding = embeddingResponse.data[0].embedding;
+
+    // 2. Consulta o banco de dados por seções relevantes
+    const { data: sections, error: matchError } = await supabaseAdmin.rpc('match_document_sections', {
+      query_embedding: queryEmbedding,
+      match_threshold: 0.78, // Limiar de similaridade
+      match_count: 5,       // Número de seções a serem retornadas
+    });
+
+    if (matchError) throw matchError;
+
+    const contextText = sections.map((section: any) => section.content).join("\n\n---\n\n");
+
+    // 3. Gera uma resposta usando o modelo de linguagem
+    const prompt = `
+      Você é um assistente de IA prestativo para uma empresa. Sua tarefa é responder às perguntas do usuário com base estritamente no contexto fornecido.
+      Se a resposta não estiver no contexto, diga "Desculpe, não encontrei informações sobre isso na minha base de conhecimento." e não adicione mais nada.
+      Não invente respostas.
+
+      Contexto:
+      ${contextText}
+
+      Pergunta do Usuário:
+      ${query}
+
+      Resposta:
+    `;
+
+    const completionResponse = await openai.chat.completions.create({
+      model: "gpt-4",
+      messages: [
+        { role: "system", content: "Você é um assistente de IA prestativo." },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.2,
+      max_tokens: 1024,
+    });
+
+    const answer = completionResponse.choices[0].message.content;
+
+    return new Response(JSON.stringify({ answer }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
+    });
+
+  } catch (error) {
+    return new Response(JSON.stringify({ error: error.message }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500,
+    });
+  }
+});

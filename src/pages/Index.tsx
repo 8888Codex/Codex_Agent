@@ -61,13 +61,15 @@ const Index = () => {
               <CardHeader>
                 <CardTitle>Agentes de IA</CardTitle>
                 <CardDescription>
-                  Crie e configure seus agentes de IA conversacionais. (Em breve)
+                  Converse com seu agente de IA e teste sua base de conhecimento.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Button variant="outline" disabled>
-                  Ir para Agentes <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
+                <Link to="/chat">
+                  <Button variant="outline">
+                    Ir para o Chat <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
               </CardContent>
             </Card>
           </div>
