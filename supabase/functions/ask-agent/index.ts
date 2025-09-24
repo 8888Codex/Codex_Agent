@@ -22,7 +22,7 @@ serve(async (req) => {
   }
 
   try {
-    const { query } = await req.json();
+    const { query, conversationHistory } = await req.json();
     if (!query) {
       throw new Error("A consulta é obrigatória");
     }
@@ -37,34 +37,36 @@ serve(async (req) => {
     // 2. Consulta o banco de dados por seções relevantes
     const { data: sections, error: matchError } = await supabaseAdmin.rpc('match_document_sections', {
       query_embedding: queryEmbedding,
-      match_threshold: 0.78, // Limiar de similaridade
-      match_count: 5,       // Número de seções a serem retornadas
+      match_threshold: 0.78,
+      match_count: 5,
     });
 
     if (matchError) throw matchError;
 
     const contextText = sections.map((section: any) => section.content).join("\n\n---\n\n");
 
-    // 3. Gera uma resposta usando o modelo de linguagem
+    // 3. Prepara o histórico da conversa para o prompt
+    const historyMessages = (conversationHistory || []).map((msg: { sender: string; content: string; }) => ({
+      role: msg.sender === 'user' ? 'user' : 'assistant',
+      content: msg.content
+    }));
+
+    // 4. Gera uma resposta usando o modelo de linguagem com contexto
     const prompt = `
-      Você é um assistente de IA prestativo para uma empresa. Sua tarefa é responder às perguntas do usuário com base estritamente no contexto fornecido.
+      Você é um assistente de IA prestativo para uma empresa. Sua tarefa é responder às perguntas do usuário com base estritamente no contexto fornecido e no histórico da conversa.
       Se a resposta não estiver no contexto, diga "Desculpe, não encontrei informações sobre isso na minha base de conhecimento." e não adicione mais nada.
       Não invente respostas.
 
-      Contexto:
+      Contexto dos Documentos:
       ${contextText}
-
-      Pergunta do Usuário:
-      ${query}
-
-      Resposta:
     `;
 
     const completionResponse = await openai.chat.completions.create({
       model: "gpt-4",
       messages: [
-        { role: "system", content: "Você é um assistente de IA prestativo." },
-        { role: "user", content: prompt },
+        { role: "system", content: prompt },
+        ...historyMessages, // Adiciona o histórico da conversa
+        { role: "user", content: query }, // Adiciona a pergunta atual
       ],
       temperature: 0.2,
       max_tokens: 1024,

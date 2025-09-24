@@ -105,7 +105,8 @@ const Chat = () => {
     if (!input.trim() || !user) return;
 
     const userMessage: Message = { content: input, sender: 'user' };
-    setMessages((prev) => [...prev, userMessage]);
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
     setInput('');
     setIsLoading(true);
 
@@ -137,9 +138,15 @@ const Chat = () => {
       content: input,
     });
 
+    // Prepare history for the agent (last 6 messages)
+    const conversationHistory = newMessages.slice(-7, -1);
+
     try {
       const { data: responseData, error: functionError } = await supabase.functions.invoke('ask-agent', {
-        body: { query: input },
+        body: { 
+          query: input,
+          conversationHistory: conversationHistory 
+        },
       });
 
       if (functionError) throw new Error(functionError.message);
