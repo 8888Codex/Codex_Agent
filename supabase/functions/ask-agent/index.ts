@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { OpenAI } from "https://esm.sh/openai@4.52.7"
 
 const corsHeaders = {
@@ -11,17 +11,27 @@ const openai = new OpenAI({
   apiKey: Deno.env.get("OPENAI_API_KEY"),
 });
 
-const supabaseAdmin = createClient(
-  Deno.env.get('SUPABASE_URL') ?? '',
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-);
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
 
   try {
+    // Criar um cliente Supabase para autenticar o usuário a partir do token JWT
+    const supabaseClient: SupabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
+    )
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+    if (userError || !user) throw new Error("Falha na autenticação: " + userError?.message);
+
+    // Usar um cliente com a service role key para operações de admin (bypassar RLS quando necessário)
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    );
+
     const { query, conversationHistory } = await req.json();
     if (!query) {
       throw new Error("A consulta é obrigatória");
@@ -33,15 +43,25 @@ serve(async (req) => {
     });
     const queryEmbedding = embeddingResponse.data[0].embedding;
 
+    // Chamar a RPC com o ID do usuário autenticado para garantir a segurança
     const { data: sections, error: matchError } = await supabaseAdmin.rpc('match_document_sections', {
       query_embedding: queryEmbedding,
       match_threshold: 0.78,
       match_count: 5,
+      p_user_id: user.id
     });
 
     if (matchError) throw matchError;
 
-    const contextText = sections.map((section: any) => section.content).join("\n\n---\n\n");
+    const contextText = sections.map((s: any) => s.content).join("\n\n---\n\n");
+
+    // Processar as fontes para criar uma lista única para exibição
+    const sources = sections.map((s: any) => ({
+        name: s.source_name,
+        type: s.source_type,
+        url: s.source_url
+    }));
+    const uniqueSources = Array.from(new Map(sources.map(s => [s.name, s])).values());
 
     const historyMessages = (conversationHistory || []).map((msg: { sender: string; content: string; }) => ({
       role: msg.sender === 'user' ? 'user' : 'assistant',
@@ -71,7 +91,7 @@ serve(async (req) => {
 
     const answer = completionResponse.choices[0].message.content;
 
-    return new Response(JSON.stringify({ answer }), {
+    return new Response(JSON.stringify({ answer, sources: uniqueSources }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     });

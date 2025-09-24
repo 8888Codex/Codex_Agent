@@ -3,17 +3,24 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ArrowLeft, Send, Plus, MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowLeft, Send, Plus, MessageSquare, Trash2, FileText, Youtube } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+type Source = {
+  name: string;
+  type: 'file' | 'youtube';
+  url?: string;
+};
+
 type Message = {
   id?: string;
   content: string;
   sender: 'user' | 'ai';
+  sources?: Source[];
 };
 
 type Conversation = {
@@ -51,7 +58,9 @@ const Chat = () => {
   };
 
   useEffect(() => {
-    fetchConversations();
+    if (user) {
+      fetchConversations();
+    }
   }, [user]);
 
   useEffect(() => {
@@ -62,14 +71,19 @@ const Chat = () => {
       }
       const { data, error } = await supabase
         .from('messages')
-        .select('*')
+        .select('*, metadata')
         .eq('conversation_id', activeConversationId)
         .order('created_at', { ascending: true });
       
       if (error) {
         console.error('Error fetching messages:', error);
       } else {
-        setMessages(data.map(m => ({ id: m.id, content: m.content, sender: m.sender as 'user' | 'ai' })));
+        setMessages(data.map(m => ({ 
+          id: m.id, 
+          content: m.content, 
+          sender: m.sender as 'user' | 'ai',
+          sources: m.metadata?.sources 
+        })));
       }
     };
     fetchMessages();
@@ -148,13 +162,18 @@ const Chat = () => {
 
       if (functionError) throw new Error(functionError.message);
 
-      const aiMessage: Message = { content: responseData.answer, sender: 'ai' };
+      const aiMessage: Message = { 
+        content: responseData.answer, 
+        sender: 'ai',
+        sources: responseData.sources
+      };
       setMessages((prev) => [...prev, aiMessage]);
 
       await supabase.from('messages').insert({
         conversation_id: currentConversationId,
         sender: 'ai',
         content: responseData.answer,
+        metadata: { sources: responseData.sources }
       });
 
     } catch (err: any) {
@@ -213,10 +232,7 @@ const Chat = () => {
             <div className="space-y-6">
               {messages.length > 0 ? (
                 messages.map((msg, index) => (
-                  <div
-                    key={index}
-                    className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
+                  <div key={index} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
                     <div
                       className={`prose max-w-2xl p-3 rounded-lg ${
                         msg.sender === 'user'
@@ -228,6 +244,16 @@ const Chat = () => {
                         {msg.content}
                       </ReactMarkdown>
                     </div>
+                    {msg.sender === 'ai' && msg.sources && msg.sources.length > 0 && (
+                      <div className="mt-2 flex items-center gap-2 flex-wrap max-w-2xl">
+                        {msg.sources.map((source, i) => (
+                          <div key={i} className="flex items-center gap-1.5 px-2 py-1 bg-gray-100 rounded-md text-xs text-gray-700 border">
+                            {source.type === 'youtube' ? <Youtube className="h-3 w-3 text-red-600" /> : <FileText className="h-3 w-3" />}
+                            <span className="truncate">{source.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               ) : (
