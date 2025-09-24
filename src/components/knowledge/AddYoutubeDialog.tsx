@@ -71,7 +71,7 @@ export const AddYoutubeDialog = ({
     if (dbError) {
       showError(`Falha ao salvar registro: ${dbError.message}`);
     } else {
-      showSuccess('Vídeo adicionado! Iniciando processamento...');
+      showSuccess('Vídeo adicionado! O processamento da transcrição foi iniciado.');
       
       // Trigger the processing function
       const { error: functionError } = await supabase.functions.invoke('process-document', {
@@ -80,8 +80,6 @@ export const AddYoutubeDialog = ({
 
       if (functionError) {
         showError(`Falha ao iniciar o processamento: ${functionError.message}`);
-      } else {
-        showSuccess('Processamento da transcrição iniciado em segundo plano.');
       }
 
       onSuccess();

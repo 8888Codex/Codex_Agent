@@ -103,7 +103,7 @@ export const UploadDialog = ({
       showError(`Falha ao salvar registro: ${dbError.message}`);
       await supabase.storage.from('knowledge_files').remove([filePath]);
     } else {
-      showSuccess('Arquivo enviado! Iniciando processamento...');
+      showSuccess('Arquivo salvo! O processamento inteligente foi iniciado em segundo plano.');
       
       // Trigger the processing function
       const { error: functionError } = await supabase.functions.invoke('process-document', {
@@ -112,8 +112,6 @@ export const UploadDialog = ({
 
       if (functionError) {
         showError(`Falha ao iniciar o processamento: ${functionError.message}`);
-      } else {
-        showSuccess('Processamento iniciado em segundo plano.');
       }
 
       onUploadSuccess();
