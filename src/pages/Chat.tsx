@@ -7,6 +7,8 @@ import { ArrowLeft, Send, Plus, MessageSquare, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 type Message = {
   id?: string;
@@ -38,7 +40,6 @@ const Chat = () => {
     }
   }, [session, authLoading, navigate]);
 
-  // Fetch all conversations for the sidebar
   const fetchConversations = async () => {
     if (!user) return;
     const { data, error } = await supabase
@@ -53,7 +54,6 @@ const Chat = () => {
     fetchConversations();
   }, [user]);
 
-  // Fetch messages for the active conversation
   useEffect(() => {
     const fetchMessages = async () => {
       if (!activeConversationId) {
@@ -112,7 +112,6 @@ const Chat = () => {
 
     let currentConversationId = activeConversationId;
 
-    // Create a new conversation if one isn't active
     if (!currentConversationId) {
       const firstMessageTitle = input.substring(0, 40) + (input.length > 40 ? '...' : '');
       const { data, error } = await supabase
@@ -128,17 +127,15 @@ const Chat = () => {
       }
       currentConversationId = data.id;
       setActiveConversationId(currentConversationId);
-      fetchConversations(); // Refresh sidebar
+      fetchConversations();
     }
 
-    // Save user message
     await supabase.from('messages').insert({
       conversation_id: currentConversationId,
       sender: 'user',
       content: input,
     });
 
-    // Prepare history for the agent (last 6 messages)
     const conversationHistory = newMessages.slice(-7, -1);
 
     try {
@@ -154,7 +151,6 @@ const Chat = () => {
       const aiMessage: Message = { content: responseData.answer, sender: 'ai' };
       setMessages((prev) => [...prev, aiMessage]);
 
-      // Save AI message
       await supabase.from('messages').insert({
         conversation_id: currentConversationId,
         sender: 'ai',
@@ -175,7 +171,6 @@ const Chat = () => {
 
   return (
     <div className="h-screen flex">
-      {/* Sidebar */}
       <aside className="w-1/4 bg-gray-50 border-r flex flex-col p-4">
         <div className="flex items-center justify-between mb-4">
           <Link to="/" className="flex items-center gap-2">
@@ -212,7 +207,6 @@ const Chat = () => {
         </ScrollArea>
       </aside>
 
-      {/* Main Chat Area */}
       <main className="w-3/4 flex flex-col">
         <div className="flex-grow flex flex-col bg-white overflow-hidden">
           <ScrollArea className="flex-grow p-6" ref={scrollAreaRef}>
@@ -224,13 +218,15 @@ const Chat = () => {
                     className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-2xl p-3 rounded-lg ${
+                      className={`prose max-w-2xl p-3 rounded-lg ${
                         msg.sender === 'user'
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-muted'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
                     </div>
                   </div>
                 ))

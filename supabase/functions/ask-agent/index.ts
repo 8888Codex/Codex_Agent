@@ -27,14 +27,12 @@ serve(async (req) => {
       throw new Error("A consulta é obrigatória");
     }
 
-    // 1. Gera um embedding para a pergunta do usuário
     const embeddingResponse = await openai.embeddings.create({
       model: "text-embedding-3-small",
       input: query,
     });
     const queryEmbedding = embeddingResponse.data[0].embedding;
 
-    // 2. Consulta o banco de dados por seções relevantes
     const { data: sections, error: matchError } = await supabaseAdmin.rpc('match_document_sections', {
       query_embedding: queryEmbedding,
       match_threshold: 0.78,
@@ -45,17 +43,16 @@ serve(async (req) => {
 
     const contextText = sections.map((section: any) => section.content).join("\n\n---\n\n");
 
-    // 3. Prepara o histórico da conversa para o prompt
     const historyMessages = (conversationHistory || []).map((msg: { sender: string; content: string; }) => ({
       role: msg.sender === 'user' ? 'user' : 'assistant',
       content: msg.content
     }));
 
-    // 4. Gera uma resposta usando o modelo de linguagem com contexto
     const prompt = `
       Você é um assistente de IA prestativo para uma empresa. Sua tarefa é responder às perguntas do usuário com base estritamente no contexto fornecido e no histórico da conversa.
       Se a resposta não estiver no contexto, diga "Desculpe, não encontrei informações sobre isso na minha base de conhecimento." e não adicione mais nada.
       Não invente respostas.
+      **Use formatação Markdown (como listas, negrito, itálico, etc.) para tornar suas respostas mais claras e legíveis sempre que apropriado.**
 
       Contexto dos Documentos:
       ${contextText}
@@ -65,8 +62,8 @@ serve(async (req) => {
       model: "gpt-4",
       messages: [
         { role: "system", content: prompt },
-        ...historyMessages, // Adiciona o histórico da conversa
-        { role: "user", content: query }, // Adiciona a pergunta atual
+        ...historyMessages,
+        { role: "user", content: query },
       ],
       temperature: 0.2,
       max_tokens: 1024,
