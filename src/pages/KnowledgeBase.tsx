@@ -11,15 +11,17 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { UploadDialog } from '@/components/UploadDialog';
-import { FilePlus2, Trash2 } from 'lucide-react';
+import { AddYoutubeDialog } from '@/components/knowledge/AddYoutubeDialog';
+import { FilePlus2, Trash2, Youtube, ArrowLeft, FileText } from 'lucide-react';
 import { showError, showSuccess } from '@/utils/toast';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 type KnowledgeBase = {
   id: string;
   name: string;
-  file_name: string;
+  file_name: string | null;
   created_at: string;
+  source_type: 'file' | 'youtube';
 };
 
 const KnowledgeBase = () => {
@@ -28,6 +30,7 @@ const KnowledgeBase = () => {
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [loading, setLoading] = useState(true);
   const [isUploadOpen, setUploadOpen] = useState(false);
+  const [isYoutubeOpen, setYoutubeOpen] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !session) {
@@ -40,33 +43,37 @@ const KnowledgeBase = () => {
     setLoading(true);
     const { data, error } = await supabase
       .from('knowledge_bases')
-      .select('id, name, file_name, created_at')
+      .select('id, name, file_name, created_at, source_type')
       .order('created_at', { ascending: false });
 
     if (error) {
       console.error('Error fetching knowledge bases:', error);
       showError('Failed to fetch knowledge bases.');
     } else {
-      setKnowledgeBases(data);
+      setKnowledgeBases(data as KnowledgeBase[]);
     }
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchKnowledgeBases();
+    if (session) {
+      fetchKnowledgeBases();
+    }
   }, [session]);
 
   const handleDelete = async (kb: KnowledgeBase) => {
     if (!window.confirm(`Are you sure you want to delete "${kb.name}"?`)) return;
 
-    // First, delete the file from storage
-    const { error: storageError } = await supabase.storage
-      .from('knowledge_files')
-      .remove([`${session?.user.id}/${kb.file_name}`]);
+    // If it's a file, delete from storage first
+    if (kb.source_type === 'file' && kb.file_name) {
+      const { error: storageError } = await supabase.storage
+        .from('knowledge_files')
+        .remove([`${session?.user.id}/${kb.file_name}`]);
 
-    if (storageError) {
-      showError(`Failed to delete file: ${storageError.message}`);
-      return;
+      if (storageError) {
+        showError(`Failed to delete file: ${storageError.message}`);
+        return;
+      }
     }
 
     // Then, delete the record from the database
@@ -94,10 +101,22 @@ const KnowledgeBase = () => {
   return (
     <div className="max-w-7xl mx-auto p-8">
       <header className="flex justify-between items-center pb-6 border-b">
-        <h1 className="text-3xl font-bold">Knowledge Bases</h1>
-        <Button onClick={() => setUploadOpen(true)}>
-          <FilePlus2 className="mr-2 h-4 w-4" /> Upload Document
-        </Button>
+        <div className="flex items-center gap-4">
+          <Link to="/">
+            <Button variant="outline" size="icon">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+          <h1 className="text-3xl font-bold">Knowledge Bases</h1>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => setYoutubeOpen(true)} variant="outline">
+            <Youtube className="mr-2 h-4 w-4" /> Add YouTube Video
+          </Button>
+          <Button onClick={() => setUploadOpen(true)}>
+            <FilePlus2 className="mr-2 h-4 w-4" /> Upload Document
+          </Button>
+        </div>
       </header>
       <main className="mt-8">
         <div className="rounded-md border">
@@ -105,7 +124,8 @@ const KnowledgeBase = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>File Name</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Details</TableHead>
                 <TableHead>Created At</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -115,7 +135,16 @@ const KnowledgeBase = () => {
                 knowledgeBases.map((kb) => (
                   <TableRow key={kb.id}>
                     <TableCell className="font-medium">{kb.name}</TableCell>
-                    <TableCell>{kb.file_name}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {kb.source_type === 'youtube' ? (
+                          <><Youtube className="h-4 w-4 text-red-600" /> YouTube</>
+                        ) : (
+                          <><FileText className="h-4 w-4" /> File</>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>{kb.file_name || 'N/A'}</TableCell>
                     <TableCell>
                       {new Date(kb.created_at).toLocaleDateString()}
                     </TableCell>
@@ -132,8 +161,8 @@ const KnowledgeBase = () => {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center">
-                    No knowledge bases found. Upload your first document!
+                  <TableCell colSpan={5} className="text-center">
+                    No knowledge bases found. Upload a document or add a video!
                   </TableCell>
                 </TableRow>
               )}
@@ -145,6 +174,11 @@ const KnowledgeBase = () => {
         isOpen={isUploadOpen}
         onOpenChange={setUploadOpen}
         onUploadSuccess={fetchKnowledgeBases}
+      />
+      <AddYoutubeDialog
+        isOpen={isYoutubeOpen}
+        onOpenChange={setYoutubeOpen}
+        onSuccess={fetchKnowledgeBases}
       />
     </div>
   );
