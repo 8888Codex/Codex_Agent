@@ -48,7 +48,7 @@ const KnowledgeBase = () => {
 
     if (error) {
       console.error('Error fetching knowledge bases:', error);
-      showError('Failed to fetch knowledge bases.');
+      showError('Falha ao buscar bases de conhecimento.');
     } else {
       setKnowledgeBases(data as KnowledgeBase[]);
     }
@@ -62,7 +62,7 @@ const KnowledgeBase = () => {
   }, [session]);
 
   const handleDelete = async (kb: KnowledgeBase) => {
-    if (!window.confirm(`Are you sure you want to delete "${kb.name}"?`)) return;
+    if (!window.confirm(`Tem certeza que deseja excluir "${kb.name}"?`)) return;
 
     // If it's a file, delete from storage first
     if (kb.source_type === 'file' && kb.file_name) {
@@ -71,7 +71,7 @@ const KnowledgeBase = () => {
         .remove([`${session?.user.id}/${kb.file_name}`]);
 
       if (storageError) {
-        showError(`Failed to delete file: ${storageError.message}`);
+        showError(`Falha ao excluir o arquivo: ${storageError.message}`);
         return;
       }
     }
@@ -83,9 +83,9 @@ const KnowledgeBase = () => {
       .eq('id', kb.id);
 
     if (dbError) {
-      showError(`Failed to delete record: ${dbError.message}`);
+      showError(`Falha ao excluir o registro: ${dbError.message}`);
     } else {
-      showSuccess('Knowledge base deleted successfully.');
+      showSuccess('Base de conhecimento excluída com sucesso.');
       fetchKnowledgeBases(); // Refresh the list
     }
   };
@@ -93,7 +93,7 @@ const KnowledgeBase = () => {
   if (authLoading || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p>Loading...</p>
+        <p>Carregando...</p>
       </div>
     );
   }
@@ -107,14 +107,14 @@ const KnowledgeBase = () => {
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold">Knowledge Bases</h1>
+          <h1 className="text-3xl font-bold">Bases de Conhecimento</h1>
         </div>
         <div className="flex gap-2">
           <Button onClick={() => setYoutubeOpen(true)} variant="outline">
-            <Youtube className="mr-2 h-4 w-4" /> Add YouTube Video
+            <Youtube className="mr-2 h-4 w-4" /> Adicionar Vídeo do YouTube
           </Button>
           <Button onClick={() => setUploadOpen(true)}>
-            <FilePlus2 className="mr-2 h-4 w-4" /> Upload Document
+            <FilePlus2 className="mr-2 h-4 w-4" /> Enviar Documento
           </Button>
         </div>
       </header>
@@ -123,11 +123,11 @@ const KnowledgeBase = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Source</TableHead>
-                <TableHead>Details</TableHead>
-                <TableHead>Created At</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>Fonte</TableHead>
+                <TableHead>Detalhes</TableHead>
+                <TableHead>Criado em</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -140,7 +140,7 @@ const KnowledgeBase = () => {
                         {kb.source_type === 'youtube' ? (
                           <><Youtube className="h-4 w-4 text-red-600" /> YouTube</>
                         ) : (
-                          <><FileText className="h-4 w-4" /> File</>
+                          <><FileText className="h-4 w-4" /> Arquivo</>
                         )}
                       </div>
                     </TableCell>
@@ -162,7 +162,7 @@ const KnowledgeBase = () => {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center">
-                    No knowledge bases found. Upload a document or add a video!
+                    Nenhuma base de conhecimento encontrada. Envie um documento ou adicione um vídeo!
                   </TableCell>
                 </TableRow>
               )}

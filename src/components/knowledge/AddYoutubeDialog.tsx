@@ -18,10 +18,10 @@ import { useState } from 'react';
 import { showError, showSuccess } from '@/utils/toast';
 
 const youtubeSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters'),
-  url: z.string().url('Please enter a valid URL').refine(
+  name: z.string().min(3, 'O nome deve ter pelo menos 3 caracteres'),
+  url: z.string().url('Por favor, insira uma URL válida').refine(
     (val) => val.includes('youtube.com') || val.includes('youtu.be'),
-    'Please enter a valid YouTube URL'
+    'Por favor, insira uma URL válida do YouTube'
   ),
 });
 
@@ -51,7 +51,7 @@ export const AddYoutubeDialog = ({
 
   const onSubmit = async (data: YoutubeFormValues) => {
     if (!user) {
-      showError('You must be logged in.');
+      showError('Você precisa estar logado.');
       return;
     }
 
@@ -65,7 +65,7 @@ export const AddYoutubeDialog = ({
     });
 
     if (functionError) {
-        showError(`Failed to process video: ${functionError.message}`);
+        showError(`Falha ao processar o vídeo: ${functionError.message}`);
         setProcessing(false);
         return;
     }
@@ -78,9 +78,9 @@ export const AddYoutubeDialog = ({
     });
 
     if (dbError) {
-      showError(`Failed to save record: ${dbError.message}`);
+      showError(`Falha ao salvar registro: ${dbError.message}`);
     } else {
-      showSuccess('YouTube video added successfully!');
+      showSuccess('Vídeo do YouTube adicionado com sucesso!');
       onSuccess();
       reset();
       onOpenChange(false);
@@ -93,21 +93,21 @@ export const AddYoutubeDialog = ({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add YouTube Video</DialogTitle>
+          <DialogTitle>Adicionar Vídeo do YouTube</DialogTitle>
           <DialogDescription>
-            Enter the URL of a YouTube video to use as a knowledge source.
+            Insira a URL de um vídeo do YouTube para usar como fonte de conhecimento.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" {...register('name')} placeholder="e.g., Product Demo Video" />
+            <Label htmlFor="name">Nome</Label>
+            <Input id="name" {...register('name')} placeholder="ex: Vídeo de Demonstração do Produto" />
             {errors.name && (
               <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>
             )}
           </div>
           <div>
-            <Label htmlFor="url">YouTube URL</Label>
+            <Label htmlFor="url">URL do YouTube</Label>
             <Input id="url" {...register('url')} placeholder="https://www.youtube.com/watch?v=..." />
             {errors.url && (
               <p className="text-red-500 text-sm mt-1">{errors.url.message}</p>
@@ -120,10 +120,10 @@ export const AddYoutubeDialog = ({
               onClick={() => onOpenChange(false)}
               disabled={isProcessing}
             >
-              Cancel
+              Cancelar
             </Button>
             <Button type="submit" disabled={isProcessing}>
-              {isProcessing ? 'Processing...' : 'Add Video'}
+              {isProcessing ? 'Processando...' : 'Adicionar Vídeo'}
             </Button>
           </DialogFooter>
         </form>

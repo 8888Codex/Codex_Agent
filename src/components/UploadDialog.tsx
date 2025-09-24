@@ -28,18 +28,18 @@ const ACCEPTED_FILE_TYPES = [
 ];
 
 const uploadSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters'),
+  name: z.string().min(3, 'O nome deve ter pelo menos 3 caracteres'),
   description: z.string().optional(),
   file: z
     .any()
-    .refine((files) => files?.length == 1, 'File is required.')
+    .refine((files) => files?.length == 1, 'O arquivo é obrigatório.')
     .refine(
       (files) => files?.[0]?.size <= MAX_FILE_SIZE,
-      `Max file size is 50MB.`
+      `O tamanho máximo do arquivo é 50MB.`
     )
     .refine(
       (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
-      '.pdf, .txt, .csv, .docx, and .json files are accepted.'
+      'São aceitos arquivos .pdf, .txt, .csv, .docx e .json.'
     ),
 });
 
@@ -69,7 +69,7 @@ export const UploadDialog = ({
 
   const onSubmit = async (data: UploadFormValues) => {
     if (!user) {
-      showError('You must be logged in to upload files.');
+      showError('Você precisa estar logado para enviar arquivos.');
       return;
     }
 
@@ -82,7 +82,7 @@ export const UploadDialog = ({
       .upload(filePath, file);
 
     if (uploadError) {
-      showError(`Upload failed: ${uploadError.message}`);
+      showError(`Falha no envio: ${uploadError.message}`);
       setUploading(false);
       return;
     }
@@ -96,11 +96,11 @@ export const UploadDialog = ({
     });
 
     if (dbError) {
-      showError(`Failed to save record: ${dbError.message}`);
+      showError(`Falha ao salvar registro: ${dbError.message}`);
       // Clean up uploaded file if db insert fails
       await supabase.storage.from('knowledge_files').remove([filePath]);
     } else {
-      showSuccess('File uploaded successfully!');
+      showSuccess('Arquivo enviado com sucesso!');
       onUploadSuccess();
       reset();
       onOpenChange(false);
@@ -113,26 +113,25 @@ export const UploadDialog = ({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Upload a New Document</DialogTitle>
+          <DialogTitle>Enviar um Novo Documento</DialogTitle>
           <DialogDescription>
-            Add a new document to your knowledge base. This will be used by your
-            AI agents.
+            Adicione um novo documento à sua base de conhecimento. Ele será usado por seus agentes de IA.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="name">Nome</Label>
             <Input id="name" {...register('name')} />
             {errors.name && (
               <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>
             )}
           </div>
           <div>
-            <Label htmlFor="description">Description (Optional)</Label>
+            <Label htmlFor="description">Descrição (Opcional)</Label>
             <Textarea id="description" {...register('description')} />
           </div>
           <div>
-            <Label htmlFor="file">Document</Label>
+            <Label htmlFor="file">Documento</Label>
             <Input id="file" type="file" {...register('file')} />
             {errors.file && (
               <p className="text-red-500 text-sm mt-1">
@@ -147,10 +146,10 @@ export const UploadDialog = ({
               onClick={() => onOpenChange(false)}
               disabled={isUploading}
             >
-              Cancel
+              Cancelar
             </Button>
             <Button type="submit" disabled={isUploading}>
-              {isUploading ? 'Uploading...' : 'Upload'}
+              {isUploading ? 'Enviando...' : 'Enviar'}
             </Button>
           </DialogFooter>
         </form>
