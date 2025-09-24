@@ -22,9 +22,6 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const ACCEPTED_FILE_TYPES = [
   'application/pdf',
   'text/plain',
-  'text/csv',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/json',
 ];
 
 const uploadSchema = z.object({
@@ -39,7 +36,7 @@ const uploadSchema = z.object({
     )
     .refine(
       (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
-      'São aceitos arquivos .pdf, .txt, .csv, .docx e .json.'
+      'São aceitos arquivos .pdf e .txt.'
     ),
 });
 
@@ -145,7 +142,7 @@ export const UploadDialog = ({
           </div>
           <div>
             <Label htmlFor="file">Documento</Label>
-            <Input id="file" type="file" {...register('file')} />
+            <Input id="file" type="file" {...register('file')} accept=".pdf,.txt" />
             {errors.file && (
               <p className="text-red-500 text-sm mt-1">
                 {errors.file.message as string}

@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { OpenAI } from "https://esm.sh/openai@4.52.7"
 import { RecursiveCharacterTextSplitter } from "https://esm.sh/langchain/text_splitter"
 import { YoutubeTranscript } from 'https://esm.sh/youtube-transcript'
+import pdf from 'https://esm.sh/pdf-parse@1.1.1'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,7 +30,6 @@ serve(async (req) => {
   }
 
   try {
-    // 1. Marcar como 'processando'
     await supabaseAdmin.from('knowledge_bases').update({ status: 'processing', error_message: null }).eq('id', knowledgeBaseId);
 
     const { data: record, error: fetchError } = await supabaseAdmin
@@ -45,15 +45,25 @@ serve(async (req) => {
 
     if (record.source_type === 'file') {
       if (!record.storage_object_path) throw new Error("Caminho do arquivo ausente");
+      
       const { data: fileData, error: downloadError } = await supabaseAdmin.storage
         .from('knowledge_files')
         .download(record.storage_object_path);
+      
       if (downloadError) throw downloadError;
-      if (record.file_name && record.file_name.endsWith('.txt')) {
+
+      const fileName = record.file_name?.toLowerCase() || '';
+      
+      if (fileName.endsWith('.txt')) {
         content = await fileData.text();
+      } else if (fileName.endsWith('.pdf')) {
+        const pdfBuffer = await fileData.arrayBuffer();
+        const pdfData = await pdf(pdfBuffer);
+        content = pdfData.text;
       } else {
-        throw new Error(`Tipo de arquivo '${record.file_name?.split('.').pop()}' ainda não suportado.`);
+        throw new Error(`Tipo de arquivo não suportado: ${record.file_name}`);
       }
+
     } else if (record.source_type === 'youtube') {
       if (!record.source_metadata?.url) throw new Error("URL do YouTube ausente");
       const transcript = await YoutubeTranscript.fetchTranscript(record.source_metadata.url);
@@ -76,13 +86,12 @@ serve(async (req) => {
       knowledge_base_id: knowledgeBaseId,
       content: chunk,
       embedding: embeddingResponse.data[index].embedding,
-      token_count: Math.ceil(chunk.length / 4) // Estimativa
+      token_count: Math.ceil(chunk.length / 4)
     }));
 
     const { error: insertError } = await supabaseAdmin.from('document_sections').insert(sections);
     if (insertError) throw insertError;
 
-    // 2. Marcar como 'concluído'
     await supabaseAdmin.from('knowledge_bases').update({ status: 'completed' }).eq('id', knowledgeBaseId);
 
     return new Response(JSON.stringify({ message: "Processado e salvo com sucesso." }), {
@@ -91,7 +100,6 @@ serve(async (req) => {
     });
 
   } catch (error) {
-    // 3. Marcar como 'falhou' em caso de erro
     await supabaseAdmin.from('knowledge_bases').update({ status: 'failed', error_message: error.message }).eq('id', knowledgeBaseId);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
